@@ -13,6 +13,7 @@ dependencies = [
 
 [project.scripts]
 caelestia = "caelestia:main"
+nyxelia = "caelestia:main"
 
 [tool.hatch.version]
 source = "vcs"

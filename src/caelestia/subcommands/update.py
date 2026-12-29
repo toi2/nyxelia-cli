@@ -270,7 +270,7 @@ class Command:
 
 def _update_shell_with_pkgit(installer: PackageInstaller, noconfirm: bool) -> None:
     print()
-    log("Updating Caelestia Shell...")
+    log("Updating Nyxelia Shell...")
 
     src = detect_shell_management_source(installer)
 
@@ -287,7 +287,7 @@ def _update_shell_with_pkgit(installer: PackageInstaller, noconfirm: bool) -> No
         try:
             info(f"CLI was installed via AUR - updating shell via the same source ({pkg})...")
             installer.install([pkg])
-            info(f"Caelestia Shell updated via {pkg}")
+            info(f"Nyxelia Shell updated via {pkg}")
             return
         except PackageError as e:
             warn(f"Failed to update {pkg} via the system package manager: {e}")
@@ -299,10 +299,10 @@ def _update_shell_with_pkgit(installer: PackageInstaller, noconfirm: bool) -> No
         info("  yay -S pkgit-git")
         return
 
-    cmd = ["pkgit", "-qfi" if noconfirm else "-fi", "https://github.com/dim-ghub/caelestia-shell"]
+    cmd = ["pkgit", "-qfi" if noconfirm else "-fi", "https://github.com/toi2/nyxelia-shell"]
     try:
         subprocess.run(cmd, check=True)
-        info("Caelestia Shell updated successfully via pkgit")
+        info("Nyxelia Shell updated successfully via pkgit")
     except subprocess.CalledProcessError as e:
-        warn(f"Failed to update Caelestia Shell via pkgit: {e}")
+        warn(f"Failed to update Nyxelia Shell via pkgit: {e}")
         info("The shell will still function from system paths")

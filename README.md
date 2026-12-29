@@ -1,9 +1,9 @@
-# MiDnight cli
+# Nyxelia CLI
 
-The main control script for the MiDnight dotfiles.
+The command line tool for [Nyxelia Shell](https://github.com/toi2/nyxelia-shell).
 
-> [!WARNING]
-> This project is no longer being maintained by me. I have started work on my own rust based shell. As soon as it is publicly available, you may find it [here](https://github.com/Kiite-Org/KiiteShell).
+This is a fork of [MiDNight CLI](https://github.com/dim-ghub/midnight-cli) by DiM, itself a fork of
+[Caelestia CLI](https://github.com/caelestia-dots/cli). It can be run as `nyxelia` or `caelestia`; both do the same.
 
 <details><summary id="dependencies">External dependencies</summary>
 
@@ -23,86 +23,16 @@ The main control script for the MiDnight dotfiles.
 
 ## Installation
 
-### Arch linux
+### Arch Linux
 
-This CLI is avaiable from the AUR as `midnight-cli-git`.
-You can install it with an AUR helper like [`yay`](https://github.com/Jguer/yay) or manually downloading the PKGBUILD and running `makepkg -si`
 ```sh
-yay -S midnight-cli-git
+git clone https://github.com/toi2/nyxelia-cli.git
+cd nyxelia-cli/packaging && makepkg -si
 ```
-This CLI can also be installed (and primarily meant to) using `pkgit` package manager (available on the AUR as `pkgit-git`
-```sh
-pkgit -i https://github.com/dim-ghub/midnight-cli
-```
-
-> [!TIP]
-> You can also use `pkgit -qi https://github.com/dim-ghub/midnight-cli` for a quiet installation.
-
-> [!NOTE]
-> To opt out of pkgit shell management when building or managing the shell manually, create the marker file: `~/.local/state/caelestia/shell-managed`.
 
 ### Nix
-> [!WARNING]
-> This repository has limited/no support for **NixOS**! Proceed at your own risk.
 
-You can run the CLI directly via `nix run`:
-
-```sh
-nix run github:dim-ghub/midnight-cli
-```
-
-Or add it to your system configuration:
-
-```nix
-{
-  inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-
-    midnight-cli = {
-      url = "github:dim-ghub/midnight-cli";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-  };
-}
-```
-
-The package is available as `midnight-cli.packages.<system>.default`, which can be added to your
-`environment.systemPackages`, `users.users.<username>.packages`, `home.packages` if using home-manager,
-or a devshell. The CLI can then be used via the `caelestia` command.
-
-> [!TIP]
-> The default package does not have the shell enabled by default, which is required for full functionality.
-> To enable the shell, use the `with-shell` package. This is the recommended installation method, as
-> the CLI exposes the shell via the `shell` subcommand, meaning there is no need for the shell package
-> to be exposed.
-For home-manager, you can also use the MiDnight's home manager module.
-
-### Manual installation
-
-Install all [dependencies](#dependencies), then install
-[`python-build`](https://github.com/pypa/build),
-[`python-installer`](https://github.com/pypa/installer),
-[`python-hatch`](https://github.com/pypa/hatch) and
-[`python-hatch-vcs`](https://github.com/ofek/hatch-vcs).
-
-e.g. via an AUR helper (yay)
-
-```sh
-yay -S libnotify swappy grim dart-sass wl-clipboard slurp gpu-screen-recorder ffmpeg glib2 cliphist fuzzel python-build python-installer python-hatch python-hatch-vcs
-```
-
-Now, clone the repo, `cd` into it, build the wheel via `python -m build --wheel`
-and install it via `python -m installer --overwrite-existing dist/*.whl`. Then, to install the `fish`
-completions, copy the `completions/caelestia.fish` file to
-`/usr/share/fish/vendor_completions.d/caelestia.fish`.
-
-```sh
-git clone https://github.com/caelestia-dots/cli.git
-cd cli
-python -m build --wheel
-sudo python -m installer --overwrite-existing dist/*.whl
-sudo cp completions/caelestia.fish /usr/share/fish/vendor_completions.d/caelestia.fish
-```
+The Nix files are inherited from upstream and have not been tested with Nyxelia.
 
 ### Additional steps
 

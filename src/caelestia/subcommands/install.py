@@ -46,7 +46,7 @@ def _deref_symlink(link: Path, target: Path) -> None:
 
 
 def _install_shell_with_pkgit(installer: PackageInstaller, noconfirm: bool) -> None:
-    """Install Caelestia Shell via pkgit, with fallback support for external package managers.
+    """Install Nyxelia Shell via pkgit, with fallback support for external package managers.
 
     This function handles shell installation with the following priority:
     1. If CLI was installed via AUR (primary)
@@ -55,7 +55,7 @@ def _install_shell_with_pkgit(installer: PackageInstaller, noconfirm: bool) -> N
     4. Otherwise attempt pkgit if present; else skip.
     """
     print()
-    log("Installing Caelestia Shell...")
+    log("Installing Nyxelia Shell...")
 
     src = detect_shell_management_source(installer)
 
@@ -72,7 +72,7 @@ def _install_shell_with_pkgit(installer: PackageInstaller, noconfirm: bool) -> N
         try:
             info(f"CLI was installed via AUR - installing shell via the same source ({pkg})...")
             installer.install([pkg])
-            info(f"Caelestia Shell installed via {pkg}")
+            info(f"Nyxelia Shell installed via {pkg}")
             return
         except PackageError as e:
             warn(f"Failed to install {pkg} via the system package manager: {e}")
@@ -84,12 +84,12 @@ def _install_shell_with_pkgit(installer: PackageInstaller, noconfirm: bool) -> N
         info("  yay -S pkgit-git")
         return
 
-    cmd = ["pkgit", "-qi" if noconfirm else "-i", "https://github.com/dim-ghub/caelestia-shell"]
+    cmd = ["pkgit", "-qi" if noconfirm else "-i", "https://github.com/toi2/nyxelia-shell"]
     try:
         subprocess.run(cmd, check=True)
-        info("Caelestia Shell installed successfully via pkgit")
+        info("Nyxelia Shell installed successfully via pkgit")
     except subprocess.CalledProcessError as e:
-        warn(f"Failed to install Caelestia Shell via pkgit: {e}")
+        warn(f"Failed to install Nyxelia Shell via pkgit: {e}")
         info("The shell will still function from system paths")
 
 

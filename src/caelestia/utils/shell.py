@@ -3,8 +3,8 @@ from pathlib import Path
 from caelestia.utils.dots.packages import PackageInstaller
 
 # AUR package names
-CLI_PKG_NAMES = ("midnight-cli-git",)
-SHELL_PKG_NAMES = ("midnight-shell-git",)
+CLI_PKG_NAMES = ("nyxelia-cli",)
+SHELL_PKG_NAMES = ("nyxelia-shell",)
 
 
 def detect_shell_management_source(installer: PackageInstaller) -> str | None:
@@ -31,7 +31,5 @@ def detect_shell_management_source(installer: PackageInstaller) -> str | None:
 
 
 def shell_package_matching_cli(installer: PackageInstaller) -> str:
-    """Pick the shell package variant matching whichever CLI variant is installed."""
-    if installer.is_installed(CLI_PKG_NAMES[0]):  # -git
-        return SHELL_PKG_NAMES[0]
-    return SHELL_PKG_NAMES[1]  # stable
+    """The shell package that belongs to the installed CLI package."""
+    return SHELL_PKG_NAMES[0]

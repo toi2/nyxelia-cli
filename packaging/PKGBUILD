@@ -1,0 +1,80 @@
+# Based on the MiDNight PKGBUILD by deeadly
+
+pkgname='nyxelia-cli'
+pkgver=1.1.4
+pkgrel=1
+pkgdesc="Command line tool for Nyxelia Shell (fork of MiDNight and Caelestia CLI)"
+arch=('any')
+url='https://github.com/toi2/nyxelia-cli'
+license=('GPL-3.0-only')
+
+depends=(
+    'python'
+    'python-pillow'
+    'python-materialyoucolor'
+    'libnotify'
+    'swappy'
+    'grim'
+    'dart-sass'
+    'wl-clipboard'
+    'slurp'
+    'gpu-screen-recorder'
+    'dconf'
+    'cliphist'
+    'fuzzel'
+)
+
+optdepends=('nyxelia-shell: one of the reasons the cli exists')
+
+makedepends=(
+    'git'
+    'python-build'
+    'python-installer'
+    'python-hatch'
+    'python-hatch-vcs'
+)
+
+provides=(
+    "midnight-cli=${pkgver}"
+    "caelestia-cli=${pkgver}"
+    "caelestia-cli-git=${pkgver}"
+)
+conflicts=(
+    'midnight-cli'
+    'midnight-cli-fix-git'
+    'dim-caelestia-cli-git'
+    'caelestia-cli'
+    'caelestia-cli-git'
+)
+replaces=('midnight-cli-fix-git')
+
+source=("${pkgname}::git+https://github.com/toi2/nyxelia-cli.git#branch=main")
+sha256sums=('SKIP')
+
+prepare() {
+    git -C "${srcdir}/${pkgname}" clean -dfx
+}
+
+pkgver() {
+    cd "${srcdir}/${pkgname}"
+    local base
+    base=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
+    printf "%s.r%s.%s" "${base:-1.1.4}" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+}
+
+build() {
+    export SETUPTOOLS_SCM_PRETEND_VERSION="${pkgver%%.r*}+${pkgver##*.}"
+    export VCS_VERSIONING_PRETEND_VERSION="$SETUPTOOLS_SCM_PRETEND_VERSION"
+    cd "${srcdir}/${pkgname}"
+    python -m build --wheel --no-isolation
+}
+
+package() {
+    cd "${srcdir}/${pkgname}"
+    python -m installer --destdir="$pkgdir" dist/*.whl
+
+    for cmd in caelestia nyxelia; do
+        install -Dm644 "completions/$cmd.fish" "$pkgdir/usr/share/fish/vendor_completions.d/$cmd.fish"
+    done
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
