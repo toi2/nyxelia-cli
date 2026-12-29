@@ -26,6 +26,7 @@ This is a fork of [MiDNight CLI](https://github.com/dim-ghub/midnight-cli) by Di
 ### Arch Linux
 
 ```sh
+paru -S --needed python-materialyoucolor # from the AUR
 git clone https://github.com/toi2/nyxelia-cli.git
 cd nyxelia-cli/packaging && makepkg -si
 ```
@@ -78,10 +79,10 @@ sudo chmod 440 /etc/sudoers.d/caelestia-chromium
 All subcommands/options can be explored via the help flag.
 
 ```
-$ caelestia -h
-usage: caelestia [-h] [-v] COMMAND ...
+$ nyxelia -h
+usage: nyxelia [-h] [-v] COMMAND ...
 
-Main control script for the Caelestia dotfiles
+Main control script for Nyxelia Shell
 
 options:
   -h, --help     show this help message and exit
