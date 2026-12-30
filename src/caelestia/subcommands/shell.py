@@ -2,12 +2,13 @@ import json
 import os
 import signal
 import time
-from pathlib import Path
 import subprocess
 from argparse import Namespace
 
 from caelestia.utils.io import fatal, warn
 from caelestia.utils.paths import c_cache_dir
+
+MALLOC_CONF = "thp:never,narenas:4,dirty_decay_ms:2000,muzzy_decay_ms:0"
 
 
 class Command:
@@ -35,23 +36,27 @@ class Command:
             # Send a message
             self.message(*self.args.message)
         else:
-            # Hardware Decoder Injection
-            try:
-                decoder_file = Path(os.path.expanduser("~/.cache/caelestia/hwDecoder.txt"))
-                if decoder_file.exists():
-                    decoder = decoder_file.read_text().strip()
-                    if decoder and decoder.lower() != "auto":
-                        os.environ["QT_FFMPEG_DECODING_HW_DEVICE_TYPES"] = decoder
-            except Exception:
-                pass
-
             # Start the shell
             self.start_shell()
 
     def shell(self, *args: str) -> str:
         return subprocess.check_output(["qs", "-c", "caelestia", *args], text=True)
 
+    def setup_env(self) -> None:
+        # The shell uses jemalloc, which keeps a lot of freed memory around by default.
+        # Apps started from the shell inherit this, but only those using jemalloc read it
+        os.environ.setdefault("MALLOC_CONF", MALLOC_CONF)
+
+        # Hardware video decoder chosen in the settings
+        try:
+            decoder = (c_cache_dir / "hwDecoder.txt").read_text().strip()
+        except OSError:
+            return
+        if decoder and decoder.lower() != "auto":
+            os.environ["QT_FFMPEG_DECODING_HW_DEVICE_TYPES"] = decoder
+
     def start_shell(self) -> None:
+        self.setup_env()
         args = ["qs", "-c", "caelestia", "-n"]
         if self.args.log_rules:
             args.extend(["--log-rules", self.args.log_rules])

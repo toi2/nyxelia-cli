@@ -272,4 +272,21 @@ class ArchInstaller(PackageInstaller):
         )
 
     def system_update(self) -> None:
-        _try_run([self.helper, "-Syu", *self.flags], "failed to perform system update")
+        try:
+            _try_run([self.helper, "-Syu", *self.flags], "failed to perform system update")
+        except PackageError:
+            # A single broken AUR package also fails the whole command. Only stop when the
+            # repo packages were not updated, as building on top of that is a partial upgrade.
+            if not self._repo_up_to_date():
+                raise
+            warn("some AUR packages failed to update, see the messages above. Continuing without them.")
+
+    @staticmethod
+    def _repo_up_to_date() -> bool:
+        # Exits with 1 and prints nothing when there is nothing left to upgrade
+        try:
+            result = subprocess.run(["pacman", "-Qun"], capture_output=True, text=True)
+        except FileNotFoundError:
+            return False
+        pending = [line for line in result.stdout.splitlines() if not line.endswith("[ignored]")]
+        return result.returncode in (0, 1) and not result.stderr.strip() and not pending
