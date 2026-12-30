@@ -1,5 +1,6 @@
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 
 from caelestia.utils.dots.manifest import Manifest
@@ -58,11 +59,32 @@ class DotsSource:
     def checkout_tip(self) -> str:
         """Reset the working tree to the fetched tip and return its commit hash."""
 
-        self._git("reset", "--hard", self.remote_ref)
-        return self.tip_rev()
+        tip = self.tip_rev()
+        self._git("reset", "--hard", tip)
+        return tip
 
     def tip_rev(self) -> str:
-        return self._git("rev-parse", self.remote_ref).strip()
+        """The newest fetched revision whose manifest this CLI can read.
+
+        Upstream moved to a new manifest format for its C++ CLI. Read with this parser it has no
+        components, which would look like every config and package had been dropped.
+        """
+
+        tip = self._git("rev-parse", self.remote_ref).strip()
+        if self._is_compatible(tip):
+            return tip
+
+        for rev in self._git("rev-list", tip, "--", "manifest.toml").splitlines():
+            if self.has_rev(f"{rev}^") and self._is_compatible(f"{rev}^"):
+                return self._git("rev-parse", f"{rev}^").strip()
+        raise SourceError("no dots revision with a supported manifest format found")
+
+    def _is_compatible(self, ref: str) -> bool:
+        try:
+            raw = tomllib.loads(self.text_at(ref, "manifest.toml"))
+        except (SourceError, tomllib.TOMLDecodeError):
+            return False
+        return "components" in raw and "version" not in raw and "groups" not in raw
 
     def changed_files(self, base: str, head: str) -> list[str]:
         """Repo-relative paths that differ between two revisions."""

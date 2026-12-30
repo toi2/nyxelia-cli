@@ -1,6 +1,3 @@
-import shutil
-import subprocess
-import sys
 from argparse import Namespace
 from pathlib import Path
 
@@ -12,8 +9,7 @@ from caelestia.utils.dots.packages import PackageError, PackageInstaller
 from caelestia.utils.dots.source import DotsSource, SourceError
 from caelestia.utils.dots.state import DotsState
 from caelestia.utils.io import disable_input, fatal, info, log, prompt_selection, warn
-
-from caelestia.utils.shell import detect_shell_management_source, shell_package_matching_cli
+from caelestia.utils.nyxelia import update_packages
 
 
 class Command:
@@ -27,18 +23,29 @@ class Command:
             disable_input()
 
         state = DotsState.load()
-        if state.applied_rev is None:
-            fatal("dots not installed yet. Run `caelestia install` first.")
 
-        # Run system update
+        # Run system update first, so Nyxelia is built against the new libraries
         try:
             installer = PackageInstaller.get(self.args.aur_helper or state.aur_helper, self.args.noconfirm)
             installer.system_update()
         except PackageError as e:
             fatal(e)
 
-        # Get manifest or exit if up to date
-        source, tip, manifest = self.fetch_manifest(state, state.applied_rev)
+        nyxelia_ok = update_packages(self.args.noconfirm)
+        self.update_dots(state, installer)
+        if not nyxelia_ok:
+            fatal("Nyxelia could not be fully updated, see the messages above.")
+
+    def update_dots(self, state: DotsState, installer: PackageInstaller) -> None:
+        if state.applied_rev is None:
+            info("Caelestia dotfiles are not installed, skipping them.")
+            return
+
+        # Get manifest or stop if up to date
+        fetched = self.fetch_manifest(state, state.applied_rev)
+        if fetched is None:
+            return
+        source, tip, manifest = fetched
 
         # Apply file changes
         entries = manifest.enabled_entries()
@@ -73,9 +80,6 @@ class Command:
         # Run hooks
         run_hooks(manifest, "post_update")
 
-        # Update shell with optional pkgit support
-        _update_shell_with_pkgit(installer, self.args.noconfirm)
-
         # Mark the new revision applied
         state.applied_rev = tip
         state.enabled_components = manifest.enabled_components
@@ -84,7 +88,7 @@ class Command:
 
         self.summarize(changeset, new_files, revived_files)
 
-    def fetch_manifest(self, state: DotsState, applied_rev: str) -> tuple[DotsSource, str, Manifest]:
+    def fetch_manifest(self, state: DotsState, applied_rev: str) -> tuple[DotsSource, str, Manifest] | None:
         print()
         log("Fetching dots repo...")
         source = DotsSource()
@@ -93,9 +97,11 @@ class Command:
             tip = source.tip_rev()
             if tip == applied_rev:
                 info("Dots already up to date.")
-                sys.exit(0)
+                return None
 
             manifest = source.manifest_at(tip)
+            if not manifest.components:
+                raise ManifestError("the dots manifest has no components, refusing to remove everything")
             if source.has_rev(applied_rev):
                 known = set(source.manifest_at(applied_rev).components)
             else:
@@ -267,42 +273,3 @@ class Command:
             for path in changeset.stale:
                 info(f"  {path}")
 
-
-def _update_shell_with_pkgit(installer: PackageInstaller, noconfirm: bool) -> None:
-    print()
-    log("Updating Nyxelia Shell...")
-
-    src = detect_shell_management_source(installer)
-
-    if src == "shell":
-        info("Shell package already installed - update handled by system package sync")
-        return
-
-    if src == "manual":
-        info("Manual shell marker present - skipping pkgit")
-        return
-
-    if src == "cli":
-        pkg = shell_package_matching_cli(installer)
-        try:
-            info(f"CLI was installed via AUR - updating shell via the same source ({pkg})...")
-            installer.install([pkg])
-            info(f"Nyxelia Shell updated via {pkg}")
-            return
-        except PackageError as e:
-            warn(f"Failed to update {pkg} via the system package manager: {e}")
-            info("Falling back to pkgit")
-
-    if shutil.which("pkgit") is None:
-        info("pkgit not found - shell will update from system paths")
-        info("To enable pkgit package management, install pkgit-git from AUR:")
-        info("  yay -S pkgit-git")
-        return
-
-    cmd = ["pkgit", "-qfi" if noconfirm else "-fi", "https://github.com/toi2/nyxelia-shell"]
-    try:
-        subprocess.run(cmd, check=True)
-        info("Nyxelia Shell updated successfully via pkgit")
-    except subprocess.CalledProcessError as e:
-        warn(f"Failed to update Nyxelia Shell via pkgit: {e}")
-        info("The shell will still function from system paths")

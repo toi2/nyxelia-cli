@@ -198,7 +198,7 @@ def parse_args() -> tuple[argparse.ArgumentParser, argparse.Namespace]:
     _set_install_epilog(install_parser)
 
     # Create parser for update opts
-    update_parser = command_parser.add_parser("update", help="update the Caelestia dotfiles")
+    update_parser = command_parser.add_parser("update", help="update the system, Nyxelia and the Caelestia dotfiles")
     update_parser.set_defaults(cls=update.Command)
     update_parser.add_argument("--aur-helper", choices=AUR_HELPERS, help="the AUR helper to use")
     update_parser.add_argument("--noconfirm", action="store_true", help="use defaults for all prompts")
@@ -219,7 +219,7 @@ def _load_install_manifest() -> Manifest | None:
     source = DotsSource()
     try:
         source.ensure()
-        return source.manifest_at(source.remote_ref)
+        return source.manifest_at(source.tip_rev())
     except Exception as e:
         warn(f"failed to load manifest from dots repo ({e})\n", prefix=False)
         return None

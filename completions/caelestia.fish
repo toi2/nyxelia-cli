@@ -21,7 +21,7 @@ complete -c caelestia -n $not_seen -a 'emoji' -d 'Emoji/glyph utilities'
 complete -c caelestia -n $not_seen -a 'wallpaper' -d 'Manage the wallpaper'
 complete -c caelestia -n $not_seen -a 'resizer' -d 'Window resizer'
 complete -c caelestia -n $not_seen -a 'install' -d 'Install the Caelestia dotfiles'
-complete -c caelestia -n $not_seen -a 'update' -d 'Update the Caelestia dotfiles'
+complete -c caelestia -n $not_seen -a 'update' -d 'Update the system, Nyxelia and the dotfiles'
 
 # Shell
 set -l commands mpris drawers wallpaper notifs

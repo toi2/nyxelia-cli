@@ -103,7 +103,7 @@ subcommands:
     wallpaper    manage the wallpaper
     resizer      window resizer daemon
     install      install the Caelestia dotfiles
-    update       update the Caelestia dotfiles
+    update       update the system, Nyxelia and the Caelestia dotfiles
 ```
 
 ### User templates
