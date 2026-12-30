@@ -1,4 +1,4 @@
-"""Keeps the Nyxelia packages up to date from GitHub (they are not in the AUR)."""
+"""Keeps the Nyxelia packages up to date from GitHub, or from the AUR if they were installed from there."""
 
 import os
 import re
@@ -6,12 +6,14 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from caelestia.utils.dots.packages import AUR_HELPERS
 from caelestia.utils.io import info, log, warn
 from caelestia.utils.paths import cache_dir
 
 REPO_URL = "https://github.com/toi2/{}.git"
 CLI_PKG = "nyxelia-cli"
 SHELL_PKG = "nyxelia-shell"
+AUR_SUFFIX = "-git"
 # Changes to these don't affect the built package
 DOC_PATHS = (":!*.md", ":!.github", ":!.gitignore")
 _VERSION = re.compile(r"\.r(\d+)\.([0-9a-f]{7,})-")
@@ -49,10 +51,32 @@ def _needs_update(repo: Path, installed: str) -> bool:
         return True  # Installed from a commit that isn't in the repo
 
 
-def _installed_version(package: str) -> str | None:
+def _installed(package: str) -> tuple[str, str] | None:
+    """Return the installed (name, version) of our own package or its AUR variant."""
+
     result = subprocess.run(["pacman", "-Q", package], capture_output=True, text=True)
     name, _, version = result.stdout.strip().partition(" ")
-    return version if result.returncode == 0 and name == package else None
+    return (name, version) if result.returncode == 0 and name in (package, package + AUR_SUFFIX) else None
+
+
+def _build(repo: Path, noconfirm: bool) -> None:
+    directory = repo / "packaging"
+    for old in directory.glob("*.pkg.tar*"):
+        old.unlink()
+    subprocess.run(
+        ["makepkg", "-fsi", *(["--noconfirm"] if noconfirm else [])],
+        cwd=directory,
+        env={**os.environ, "PACMAN_AUTH": "sudo"},  # Stop makepkg from resetting sudo
+        check=True,
+    )
+
+
+def _build_aur(name: str, noconfirm: bool) -> None:
+    helper = next((h for h in AUR_HELPERS if shutil.which(h)), None)
+    if helper is None:
+        raise OSError(f"no AUR helper found ({', '.join(AUR_HELPERS)})")
+    # AUR helpers don't notice new commits by themselves, so ask for a rebuild
+    subprocess.run([helper, "-S", "--rebuild", *(["--noconfirm"] if noconfirm else []), name], check=True)
 
 
 def update_packages(noconfirm: bool = False) -> bool:
@@ -67,30 +91,26 @@ def update_packages(noconfirm: bool = False) -> bool:
     ok = True
     shell_updated = False
     for package in (CLI_PKG, SHELL_PKG):
-        installed = _installed_version(package)
-        if installed is None:
+        found = _installed(package)
+        if found is None:
             info(f"{package} is not installed as a package, skipping")
             continue
+        name, installed = found
 
         try:
             repo = _sync_repo(package)
             if not _needs_update(repo, installed):
-                info(f"{package} is up to date ({installed})")
+                info(f"{name} is up to date ({installed})")
                 continue
 
-            info(f"Building {package}, this can take a few minutes...")
-            directory = repo / "packaging"
-            for old in directory.glob("*.pkg.tar*"):
-                old.unlink()
-            subprocess.run(
-                ["makepkg", "-fsi", *(["--noconfirm"] if noconfirm else [])],
-                cwd=directory,
-                env={**os.environ, "PACMAN_AUTH": "sudo"},  # Stop makepkg from resetting sudo
-                check=True,
-            )
+            info(f"Building {name}, this can take a few minutes...")
+            if name == package:
+                _build(repo, noconfirm)
+            else:
+                _build_aur(name, noconfirm)
             shell_updated = shell_updated or package == SHELL_PKG
         except (subprocess.CalledProcessError, OSError) as e:
-            warn(f"failed to update {package}, keeping {installed}: {e}")
+            warn(f"failed to update {name}, keeping {installed}: {e}")
             ok = False
 
     if shell_updated:

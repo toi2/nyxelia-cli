@@ -3,8 +3,8 @@ from pathlib import Path
 from caelestia.utils.dots.packages import PackageInstaller
 
 # AUR package names
-CLI_PKG_NAMES = ("nyxelia-cli",)
-SHELL_PKG_NAMES = ("nyxelia-shell",)
+CLI_PKG_NAMES = ("nyxelia-cli-git", "nyxelia-cli")
+SHELL_PKG_NAMES = ("nyxelia-shell-git", "nyxelia-shell")
 
 
 def detect_shell_management_source(installer: PackageInstaller) -> str | None:
