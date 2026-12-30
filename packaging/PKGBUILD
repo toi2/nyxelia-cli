@@ -1,37 +1,35 @@
 # Based on the MiDNight PKGBUILD by deeadly
 
 pkgname='nyxelia-cli'
-pkgver=1.1.4
+pkgver=2.0.0
 pkgrel=1
 pkgdesc="Command line tool for Nyxelia Shell (fork of MiDNight and Caelestia CLI)"
-arch=('any')
+arch=('x86_64' 'aarch64')
 url='https://github.com/toi2/nyxelia-cli'
 license=('GPL-3.0-only')
 
 depends=(
-    'python'
-    'python-pillow'
-    'python-materialyoucolor'
-    'libnotify'
-    'swappy'
-    'grim'
-    'dart-sass'
+    'caelestia-lib'
+    'ftxui'
+    'glibc'
+    'libgcc'
+    'libstdc++'
+    'qt6-base'
+    'qt6-wayland'
+    'qt6-imageformats'
     'wl-clipboard'
-    'slurp'
-    'gpu-screen-recorder'
-    'dconf'
+    'xdg-utils'
     'cliphist'
     'fuzzel'
+    'curl'
+    'git'
 )
 
 optdepends=('nyxelia-shell: one of the reasons the cli exists')
 
 makedepends=(
-    'git'
-    'python-build'
-    'python-installer'
-    'python-hatch'
-    'python-hatch-vcs'
+    'cmake'
+    'ninja'
 )
 
 provides=(
@@ -59,22 +57,24 @@ pkgver() {
     cd "${srcdir}/${pkgname}"
     local base
     base=$(git describe --tags --abbrev=0 2>/dev/null | sed 's/^v//')
-    printf "%s.r%s.%s" "${base:-1.1.4}" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
+    printf "%s.r%s.%s" "${base:-2.0.0}" "$(git rev-list --count HEAD)" "$(git rev-parse --short=7 HEAD)"
 }
 
 build() {
-    export SETUPTOOLS_SCM_PRETEND_VERSION="${pkgver%%.r*}+${pkgver##*.}"
-    export VCS_VERSIONING_PRETEND_VERSION="$SETUPTOOLS_SCM_PRETEND_VERSION"
     cd "${srcdir}/${pkgname}"
-    python -m build --wheel --no-isolation
+
+    cmake -B build -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DVERSION="${pkgver%%.r*}" \
+        -DGIT_REVISION="$(git rev-parse --short HEAD)" \
+        -DDISTRIBUTOR="PKGBUILD (package: $pkgname)"
+    cmake --build build
 }
 
 package() {
     cd "${srcdir}/${pkgname}"
-    python -m installer --destdir="$pkgdir" dist/*.whl
 
-    for cmd in caelestia nyxelia; do
-        install -Dm644 "completions/$cmd.fish" "$pkgdir/usr/share/fish/vendor_completions.d/$cmd.fish"
-    done
+    DESTDIR="$pkgdir" cmake --install build
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

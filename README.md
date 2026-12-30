@@ -5,19 +5,17 @@ The command line tool for [Nyxelia Shell](https://github.com/toi2/nyxelia-shell)
 This is a fork of [MiDNight CLI](https://github.com/dim-ghub/midnight-cli) by DiM, itself a fork of
 [Caelestia CLI](https://github.com/caelestia-dots/cli). It can be run as `nyxelia` or `caelestia`; both do the same.
 
-<details><summary id="dependencies">External dependencies</summary>
+<details><summary id="dependencies">Dependencies</summary>
 
-- [`libnotify`](https://gitlab.gnome.org/GNOME/libnotify) - sending notifications
-- [`swappy`](https://github.com/jtheoof/swappy) - screenshot editor
-- [`grim`](https://gitlab.freedesktop.org/emersion/grim) - taking screenshots
-- [`dart-sass`](https://github.com/sass/dart-sass) - discord theming
-- [`wl-clipboard`](https://github.com/bugaevc/wl-clipboard) - copying to clipboard
-- [`slurp`](https://github.com/emersion/slurp) - selecting an area
+- [`caelestia-lib`](https://github.com/caelestia-dots/lib) - colour schemes, wallpapers, screenshots and theming
+- [`ftxui`](https://github.com/ArthurSonzogni/FTXUI) - the dotfiles installer
+- [`qt6-base`](https://doc.qt.io/qt-6/) and `qt6-wayland`
 - [`gpu-screen-recorder`](https://git.dec05eba.com/gpu-screen-recorder/about) - screen recording
-- `glib2` - closing notifications
+- [`wl-clipboard`](https://github.com/bugaevc/wl-clipboard) - copying to clipboard
 - [`cliphist`](https://github.com/sentriz/cliphist) - clipboard history
-- [`fuzzel`](https://codeberg.org/dnkl/fuzzel) - clipboard history/emoji picker
-- [`ffmpeg`](https://ffmpeg.org) - video wallpaper detection and colour generation
+- [`fuzzel`](https://codeberg.org/dnkl/fuzzel) - clipboard and emoji picker while the shell isn't running
+- `curl` - searching with a region of the screen
+- [`dart-sass`](https://github.com/sass/dart-sass) - Discord theming (optional)
 
 </details>
 
@@ -26,10 +24,12 @@ This is a fork of [MiDNight CLI](https://github.com/dim-ghub/midnight-cli) by Di
 ### Arch Linux
 
 ```sh
-paru -S --needed python-materialyoucolor # from the AUR
+paru -S --needed caelestia-lib ftxui # from the AUR
 git clone https://github.com/toi2/nyxelia-cli.git
 cd nyxelia-cli/packaging && makepkg -si
 ```
+
+If you are updating from version 1, run the first command before `nyxelia update`.
 
 ### Nix
 
@@ -80,31 +80,34 @@ All subcommands/options can be explored via the help flag.
 
 ```
 $ nyxelia -h
-usage: nyxelia [-h] [-v] COMMAND ...
+usage: nyxelia [-h] [-v] [-j] COMMAND ...
 
-Main control script for Nyxelia Shell
+The command line tool for Nyxelia Shell
+
+commands:
+  shell       manage the shell
+  toggle      toggle a special workspace
+  app         launch a default app
+  scheme      manage the colour scheme
+  screenshot  take a screenshot
+  search      search the web with a region of the screen
+  record      manage screen recording
+  clipboard   clipboard history
+  emoji       emoji/glyph utilities
+  wallpaper   manage the wallpaper
+  install     install the Caelestia dotfiles
+  update      update the system, Nyxelia and the Caelestia dotfiles
+  edit        change the components of the Caelestia dotfiles
 
 options:
   -h, --help     show this help message and exit
   -v, --version  print the current version
-
-subcommands:
-  valid subcommands
-
-  COMMAND        the subcommand to run
-    shell        start or message the shell
-    toggle       toggle a special workspace
-    scheme       manage the colour scheme
-    search       search using a screen region
-    screenshot   take a screenshot
-    record       start a screen recording
-    clipboard    open clipboard history
-    emoji        emoji/glyph utilities
-    wallpaper    manage the wallpaper
-    resizer      window resizer daemon
-    install      install the Caelestia dotfiles
-    update       update the system, Nyxelia and the Caelestia dotfiles
+  -j, --json     print machine-readable output
 ```
+
+The syntax of version 1 (`caelestia shell -d`, `caelestia record -r`, ...) still works, so old keybinds don't break.
+
+`search` uploads the selected region to [uguu.se](https://uguu.se), a temporary file host, for Google Lens to read.
 
 ### User templates
 
@@ -129,102 +132,43 @@ Output files are written to `~/.local/state/caelestia/theme/`. You can symlink t
 
 ## Configuring
 
-All configuration options are in `~/.config/caelestia/cli.json`.
+The options are in `~/.config/caelestia/config.json`. If it doesn't exist yet, it is created from the old `cli.json`,
+`shell.json` and `hypr-vars.lua`.
 
 <details><summary>Example configuration</summary>
 
 ```json
 {
-    "screenshot": {
-        "app": "swappy",
-        "action": "edit",
-        "regionAction": "edit",
-        "fullscreenAction": "notify",
-        "copyOnSave": true
+    "apps": {
+        "terminal": ["foot"],
+        "browser": ["firefox"],
+        "editor": ["codium"],
+        "fileExplorer": ["thunar"],
+        "audioSettings": ["pwvucontrol"]
+    },
+    "paths": {
+        "wallpapersDir": "~/Pictures/Wallpapers",
+        "screenshotsDir": "~/Pictures/Screenshots",
+        "recordingsDir": "~/Videos/Recordings"
     },
     "record": {
         "refreshRate": 60,
         "extraArgs": []
     },
-    "wallpaper": {
-        "postHook": "echo $WALLPAPER_PATH $SCHEME_NAME $SCHEME_FLAVOUR $SCHEME_MODE $SCHEME_VARIANT $SCHEME_COLOURS"
+    "scheme": {
+        "smart": { "mode": true, "flavour": true }
     },
     "theme": {
-        "enableTerm": true,
-        "enableHypr": true,
-        "enableDiscord": true,
-        "enableSpicetify": true,
-        "enablePandora": true,
-        "enableFuzzel": true,
-        "enableBtop": true,
-        "enableNvtop": true,
-        "enableHtop": true,
-        "enableGtk": true,
-        "enableQt": true,
-        "enableWarp": true,
-        "enableChromium": true,
-        "enableZed": true,
-        "enableCava": true,
-        "iconTheme": "Papirus-Dark",
+        "targets": { "discord": false },
         "iconThemeLight": "Papirus-Light",
         "iconThemeDark": "Papirus-Dark",
-        "postHook": "echo $SCHEME_NAME $SCHEME_FLAVOUR $SCHEME_MODE $SCHEME_VARIANT $SCHEME_COLOURS"
-    },
-    "toggles": {
-        "communication": {
-            "discord": {
-                "enable": true,
-                "match": [{ "class": "discord" }],
-                "command": ["discord"],
-                "move": true
-            },
-            "whatsapp": {
-                "enable": true,
-                "match": [{ "class": "whatsapp" }],
-                "move": true
-            }
-        },
-        "music": {
-            "spotify": {
-                "enable": true,
-                "match": [{ "class": "Spotify" }, { "initialTitle": "Spotify" }, { "initialTitle": "Spotify Free" }],
-                "command": ["spicetify", "watch", "-s"],
-                "move": true
-            },
-            "feishin": {
-                "enable": true,
-                "match": [{ "class": "feishin" }],
-                "move": true
-            }
-        },
-        "sysmon": {
-            "btop": {
-                "enable": true,
-                "match": [{ "class": "btop", "title": "btop", "workspace": { "name": "special:sysmon" } }],
-                "command": ["foot", "-a", "btop", "-T", "btop", "fish", "-C", "exec btop"]
-            }
-        },
-        "todo": {
-            "todoist": {
-                "enable": true,
-                "match": [{ "class": "Todoist" }],
-                "command": ["todoist"],
-                "move": true
-            }
-        }
-    },
-    "dots": {
-        "url": "https://github.com/caelestia-dots/caelestia.git",
-        "branch": "main"
+        "postHook": "echo $SCHEME_NAME $SCHEME_FLAVOUR $SCHEME_MODE $SCHEME_COLOURS"
     }
 }
 ```
 
 </details>
 
-- `screenshot.app` sets the application/command template to open screenshots with (e.g. `"swappy"`, `"satty --filename {}"`, `"tensaku --filename <FILENAME>"`). Can be overridden with `caelestia screenshot -a/--app <app>`.
-- `screenshot.action` sets the default screenshot action (`"edit"`, `"save"`, `"copy"`, `"notify"`). Can be overridden per invocation with flags `-s`/`--save`, `-c`/`--copy`, `-e`/`--edit`, `-n`/`--notify`, or `--action <action>`.
-- `screenshot.regionAction` sets the action specifically for region screenshots (defaults to `"edit"`).
-- `screenshot.fullscreenAction` sets the action specifically for fullscreen screenshots (defaults to `"notify"`).
-- `screenshot.copyOnSave` (boolean, default: `true`) controls whether saving a screenshot also copies it to the clipboard.
-- `record.refreshRate` sets the recording frame rate. When omitted or `null`, the focused monitor's refresh rate is used. It can also be overridden per invocation with `caelestia record --fps <rate>`.
+- `record.refreshRate` sets the recording frame rate. Without it, the monitor's refresh rate is used. It can be
+  overridden with `nyxelia record start --fps <rate>`.
+- The apps of the special workspaces (`nyxelia toggle`) are still configured under `toggles` in `cli.json`.
