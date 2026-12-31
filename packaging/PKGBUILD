@@ -10,7 +10,6 @@ license=('GPL-3.0-only')
 
 depends=(
     'caelestia-lib'
-    'ftxui'
     'glibc'
     'libgcc'
     'libstdc++'
@@ -46,8 +45,12 @@ conflicts=(
 )
 replaces=('midnight-cli-fix-git')
 
-source=("${pkgname}::git+https://github.com/toi2/nyxelia-cli.git#branch=main")
-sha256sums=('SKIP')
+# Built in statically: the ftxui packages differ in whether they ship shared libraries
+_ftxui=7.0.3
+source=("${pkgname}::git+https://github.com/toi2/nyxelia-cli.git#branch=main"
+        "ftxui-${_ftxui}.tar.gz::https://github.com/ArthurSonzogni/FTXUI/archive/refs/tags/v${_ftxui}.tar.gz")
+sha256sums=('SKIP'
+            'e7c62ffe19009759821b4f0f8df7f2a6fb83784c3a9f1477d81f56d3ee723c88')
 
 prepare() {
     git -C "${srcdir}/${pkgname}" clean -dfx
@@ -61,11 +64,24 @@ pkgver() {
 }
 
 build() {
+    cmake -S "${srcdir}/FTXUI-${_ftxui}" -B "${srcdir}/ftxui-build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+        -DCMAKE_INSTALL_PREFIX="${srcdir}/ftxui" \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+        -DBUILD_SHARED_LIBS=OFF \
+        -DFTXUI_BUILD_EXAMPLES=OFF \
+        -DFTXUI_BUILD_DOCS=OFF \
+        -DFTXUI_BUILD_TESTS=OFF
+    cmake --build "${srcdir}/ftxui-build"
+    cmake --install "${srcdir}/ftxui-build"
+
     cd "${srcdir}/${pkgname}"
 
     cmake -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
         -DCMAKE_INSTALL_PREFIX=/usr \
+        -Dftxui_DIR="${srcdir}/ftxui/lib/cmake/ftxui" \
         -DVERSION="${pkgver%%.r*}" \
         -DGIT_REVISION="$(git rev-parse --short HEAD)" \
         -DDISTRIBUTOR="PKGBUILD (package: $pkgname)"

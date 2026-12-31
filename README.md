@@ -8,7 +8,7 @@ This is a fork of [MiDNight CLI](https://github.com/dim-ghub/midnight-cli) by Di
 <details><summary id="dependencies">Dependencies</summary>
 
 - [`caelestia-lib`](https://github.com/caelestia-dots/lib) - colour schemes, wallpapers, screenshots and theming
-- [`ftxui`](https://github.com/ArthurSonzogni/FTXUI) - the dotfiles installer
+- [`ftxui`](https://github.com/ArthurSonzogni/FTXUI) - the dotfiles installer (the Arch package builds it in)
 - [`qt6-base`](https://doc.qt.io/qt-6/) and `qt6-wayland`
 - [`gpu-screen-recorder`](https://git.dec05eba.com/gpu-screen-recorder/about) - screen recording
 - [`wl-clipboard`](https://github.com/bugaevc/wl-clipboard) - copying to clipboard
@@ -24,7 +24,7 @@ This is a fork of [MiDNight CLI](https://github.com/dim-ghub/midnight-cli) by Di
 ### Arch Linux
 
 ```sh
-paru -S --needed caelestia-lib ftxui # from the AUR
+paru -S --needed caelestia-lib # from the AUR
 git clone https://github.com/toi2/nyxelia-cli.git
 cd nyxelia-cli/packaging && makepkg -si
 ```
