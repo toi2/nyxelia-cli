@@ -1,15 +1,21 @@
 #include <qdir.h>
+#include <qelapsedtimer.h>
 #include <qfile.h>
 #include <qfileinfo.h>
 #include <qprocess.h>
 #include <qregularexpression.h>
 #include <qstandardpaths.h>
+#include <qtextstream.h>
 
 #include <algorithm>
 #include <optional>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
+#include "common/ansi.hpp"
 #include "common/output.hpp"
 #include "nyxelia.hpp"
+#include "progress.hpp"
 
 // Keeps the Nyxelia packages up to date from GitHub, or from the AUR if they were installed from there
 
@@ -53,16 +59,73 @@ bool run(const QString& program, const QStringList& args, const QString& dir = {
     return proc.exitStatus() == QProcess::NormalExit && proc.error() != QProcess::FailedToStart && proc.exitCode() == 0;
 }
 
-// Runs a command with everything it prints going to a file
-bool runLogged(const QString& program, const QStringList& args, const QString& dir, const QString& log) {
+int terminalColumns() {
+    winsize size{};
+    return ioctl(STDOUT_FILENO, TIOCGWINSZ, &size) == 0 && size.ws_col > 0 ? size.ws_col : 80;
+}
+
+// Replaces the current line of the terminal
+void showStatus(const QString& text) {
+    QTextStream(stdout) << u"\r\x1b[K"_s
+                        << common::ansi::styled(common::ansi::Bold | common::ansi::Blue, u":: "_s) << text;
+}
+
+void clearStatus() {
+    QTextStream(stdout) << u"\r\x1b[K"_s;
+}
+
+// Runs makepkg with everything it prints going to a file, showing how far it is
+bool runBuild(const QString& name, const QString& dir, const QString& log) {
+    QFile pkgbuild(dir + u"/PKGBUILD"_s);
+    static const QRegularExpression k_run(u"^\\s*cmake --build "_s, QRegularExpression::MultilineOption);
+    const auto runs =
+        pkgbuild.open(QIODevice::ReadOnly) ? QString::fromUtf8(pkgbuild.readAll()).count(k_run) : qsizetype{ 1 };
+
+    const auto times = u"%1/%2-build.times"_s.arg(QFileInfo(log).path(), name);
+    BuildProgress progress(static_cast<int>(runs), BuildProgress::load(times));
+
     QProcess proc;
     proc.setProcessChannelMode(QProcess::MergedChannels);
     proc.setStandardOutputFile(log);
     proc.setStandardInputFile(QProcess::nullDevice());
     proc.setWorkingDirectory(dir);
-    proc.start(program, args);
-    proc.waitForFinished(-1);
-    return proc.exitStatus() == QProcess::NormalExit && proc.error() != QProcess::FailedToStart && proc.exitCode() == 0;
+
+    QElapsedTimer timer;
+    timer.start();
+    const auto seconds = [&timer] {
+        return static_cast<double>(timer.elapsed()) / 1000;
+    };
+
+    const bool terminal = isatty(STDOUT_FILENO) == 1;
+    if (!terminal)
+        output::info(u"Building %1. This takes a few minutes..."_s.arg(name));
+
+    proc.start(u"makepkg"_s, { u"-f"_s, u"--noconfirm"_s });
+    QFile written(log);
+    bool finished = false;
+    while (!finished) {
+        finished = proc.waitForFinished(500) || proc.state() == QProcess::NotRunning;
+        if (written.isOpen() || written.open(QIODevice::ReadOnly))
+            progress.feed(written.readAll(), seconds());
+        if (!terminal || finished)
+            continue;
+
+        if (!progress.started())
+            showStatus(u"Preparing %1..."_s.arg(name).left(terminalColumns() - 4));
+        else if (progress.compiled())
+            showStatus(u"Packaging %1..."_s.arg(name).left(terminalColumns() - 4));
+        else
+            showStatus(progressLine(u"Building %1"_s.arg(name), progress.fraction(seconds()),
+                progress.remaining(seconds()), terminalColumns() - 3));
+    }
+    if (terminal)
+        clearStatus();
+
+    if (proc.exitStatus() != QProcess::NormalExit || proc.error() == QProcess::FailedToStart || proc.exitCode() != 0)
+        return false;
+    BuildProgress::save(times, progress.finish(seconds()));
+    output::info(u"Built %1 in %2"_s.arg(name, formatDuration(seconds())));
+    return true;
 }
 
 QStringList lastLines(const QString& path, qsizetype count) {
@@ -203,8 +266,7 @@ bool build(const QString& repo, const Installed& package, const PackageArgs& arg
     if (!installDependencies(dir, args))
         return false;
 
-    output::info(u"Building %1. This takes a few minutes and shows nothing until it is done..."_s.arg(package.name));
-    if (!runLogged(u"makepkg"_s, { u"-f"_s, u"--noconfirm"_s }, dir, log)) {
+    if (!runBuild(package.name, dir, log)) {
         output::warn(u"The build failed. The last lines of %1:"_s.arg(QDir::cleanPath(log)));
         for (const auto& line : lastLines(log, 15))
             output::info(line);

@@ -3,6 +3,7 @@ add_library(caelestia-nyxelia STATIC
     legacyargs.cpp
     legacyconfig.cpp
     packages.cpp
+    progress.cpp
     search.cpp
     updatenode.cpp
 )
