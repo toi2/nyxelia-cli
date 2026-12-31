@@ -53,6 +53,26 @@ bool run(const QString& program, const QStringList& args, const QString& dir = {
     return proc.exitStatus() == QProcess::NormalExit && proc.error() != QProcess::FailedToStart && proc.exitCode() == 0;
 }
 
+// Runs a command with everything it prints going to a file
+bool runLogged(const QString& program, const QStringList& args, const QString& dir, const QString& log) {
+    QProcess proc;
+    proc.setProcessChannelMode(QProcess::MergedChannels);
+    proc.setStandardOutputFile(log);
+    proc.setStandardInputFile(QProcess::nullDevice());
+    proc.setWorkingDirectory(dir);
+    proc.start(program, args);
+    proc.waitForFinished(-1);
+    return proc.exitStatus() == QProcess::NormalExit && proc.error() != QProcess::FailedToStart && proc.exitCode() == 0;
+}
+
+QStringList lastLines(const QString& path, qsizetype count) {
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return {};
+    const auto lines = QString::fromUtf8(file.readAll()).split(u'\n', Qt::SkipEmptyParts);
+    return lines.sliced(std::max<qsizetype>(0, lines.size() - count));
+}
+
 Output capture(const QString& program, const QStringList& args, const QString& dir = {}) {
     QProcess proc;
     if (!dir.isEmpty())
@@ -140,8 +160,7 @@ bool needsUpdate(const QString& repo, const Installed& package) {
     return diff.exit != 0 || !diff.out.isEmpty();
 }
 
-// makepkg can only install dependencies from the repos
-bool installAurDependencies(const QString& dir, const PackageArgs& args) {
+bool installDependencies(const QString& dir, const PackageArgs& args) {
     const auto srcinfo = capture(u"makepkg"_s, { u"--printsrcinfo"_s }, dir).out;
     static const QRegularExpression k_depend(u"^\\s*(?:make)?depends = (\\S+)"_s, QRegularExpression::MultilineOption);
 
@@ -158,8 +177,9 @@ bool installAurDependencies(const QString& dir, const PackageArgs& args) {
 
     const auto helper = findHelper(args);
     if (helper.isEmpty()) {
-        output::warn(u"No AUR helper found, these may have to be installed by hand: "_s + missing.join(u' '));
-        return true;
+        // Only finds the ones in the repos
+        return run(u"sudo"_s,
+            QStringList{ u"pacman"_s, u"-S"_s, u"--needed"_s, u"--asdeps"_s } + confirmFlag(args) + missing);
     }
     return run(helper, QStringList{ u"-S"_s, u"--needed"_s, u"--asdeps"_s } + confirmFlag(args) + missing);
 }
@@ -176,10 +196,30 @@ bool build(const QString& repo, const Installed& package, const PackageArgs& arg
     }
 
     const auto dir = repo + u"/packaging"_s;
+    const auto log = u"%1/../%2-build.log"_s.arg(repo, package.name);
     const auto old = QDir(dir).entryList({ u"*.pkg.tar*"_s }, QDir::Files);
     for (const auto& file : old)
         QFile::remove(dir + u'/' + file);
-    return installAurDependencies(dir, args) && run(u"makepkg"_s, QStringList{ u"-fsi"_s } + confirmFlag(args), dir);
+    if (!installDependencies(dir, args))
+        return false;
+
+    output::info(u"Building %1. This takes a few minutes and shows nothing until it is done..."_s.arg(package.name));
+    if (!runLogged(u"makepkg"_s, { u"-f"_s, u"--noconfirm"_s }, dir, log)) {
+        output::warn(u"The build failed. The last lines of %1:"_s.arg(QDir::cleanPath(log)));
+        for (const auto& line : lastLines(log, 15))
+            output::info(line);
+        return false;
+    }
+
+    // Nothing to ask here, this is the package the update is for
+    QStringList files{ u"pacman"_s, u"-U"_s, u"--noconfirm"_s };
+    const auto built = QDir(dir).entryInfoList({ u"*.pkg.tar*"_s }, QDir::Files);
+    for (const auto& file : built) {
+        if (!file.fileName().contains(u"-debug-"))
+            files << file.absoluteFilePath();
+    }
+    output::info(u"Installing %1..."_s.arg(package.name));
+    return run(u"sudo"_s, files);
 }
 
 // Whether a package is up to date afterwards. Sets updated if it was built
@@ -201,7 +241,6 @@ bool updatePackage(QStringView name, const PackageArgs& args, bool& updated) {
         return true;
     }
 
-    output::info(u"Building %1, this can take a few minutes..."_s.arg(package->name));
     if (!build(repo, *package, args)) {
         output::warn(u"Failed to update %1, keeping %2"_s.arg(package->name, package->version));
         return false;
