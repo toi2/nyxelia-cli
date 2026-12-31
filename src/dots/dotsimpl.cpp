@@ -130,13 +130,18 @@ QStringList filesToBackup(const lib::Plan& plan, const QHash<QString, QStringLis
 void dropProvidedPackages(lib::Plan& plan, const packages::Backend* backend) {
     if (!backend)
         return;
-    plan.packagesToInstall.removeIf([backend](const QString& key) {
-        if (key != u"caelestia-shell" && key != u"caelestia-cli")
-            return false;
+    const auto provided = [backend](const QString& key) {
         const auto found = backend->lookup(key).result();
         return std::ranges::any_of(found, [&key](const packages::Package& package) {
             return package.name != key;
         });
+    };
+    const auto shellProvided = provided(u"caelestia-shell"_s);
+    plan.packagesToInstall.removeIf([&](const QString& key) {
+        // The shell has its own polkit agent and conflicts with this one
+        if (key == u"caelestia-shell" || key == u"polkit-gnome")
+            return shellProvided;
+        return key == u"caelestia-cli" && provided(key);
     });
 }
 
